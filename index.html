@@ -1,0 +1,292 @@
+!doctype html
+html lang=en
+head
+meta charset=utf-8
+meta name=viewport content=width=device-width,initial-scale=1,viewport-fit=cover
+stylebody{margin0}[hidden]{displaynone!important}style
+titlePetal Droptitle
+meta name=claudesearch content=A flower puzzle game mixing falling blocks, match-3 and block placement. Choose one of three flower pieces, rotate it, drop it, and match flowers or fill a row. Garden-themed emoji tile game, similar to Tetris and Candy Crush.
+meta name=claudeviewport-fit-sides content=cover
+link rel=stylesheet href=httpsfonts.googleapis.comcss2family=Frauncesopsz,wght@9..144,700&family=Nunitowght@600;800&display=swap
+style
+ layout score bar, garden bed, controls, seed tray in one narrow column 
+root{--bg#eef4e6;--fg#1f3324;--muted#5c7060;--bed#8a6248;--soil#a97d60;--card#fff;--accent#c22f5b;--on#fff}
+@media (prefers-color-schemedark){rootnot([data-theme=light]){--bg#132019;--fg#eaf3e4;--muted#9bb19f;--bed#33231a;--soil#46301f;--card#22332a;--accent#ff6f96;--on#2a0712;color-schemedark}}
+root[data-theme=dark]{--bg#132019;--fg#eaf3e4;--muted#9bb19f;--bed#33231a;--soil#46301f;--card#22332a;--accent#ff6f96;--on#2a0712;color-schemedark}
+{box-sizingborder-box}
+body{backgroundvar(--bg);colorvar(--fg);font600 14px1.4 Nunito,system-ui,sans-serif;padding-leftmax(16px,env(safe-area-inset-left,0px));padding-rightmax(16px,env(safe-area-inset-right,0px));padding-block12px}
+main{--cmax(28px,min(46px,calc((100vw - 48px)8),calc((100vh - 360px)10)));widthcalc(var(--c)8 + 16px);min-widthmin(100%,304px);margin0 auto;displayflex;flex-directioncolumn;align-itemscenter;gap10px}
+header{width100%;displayflex;justify-contentspace-between;align-itemsflex-end;gap8px}
+h1{font700 24px1 Fraunces,Georgia,serif;margin0}
+.stats{displayflex;gap12px;text-alignright;font-variant-numerictabular-nums}
+.stats b{displayblock;font-size18px;line-height1.1}
+.stats span{colorvar(--muted);font-size11px}
+#board{positionrelative;widthcalc(var(--c)8 + 16px);heightcalc(var(--c)10 + 16px);padding8px;backgroundvar(--bed);border-radius18px;touch-actionnone;user-selectnone;-webkit-user-selectnone;cursorpointer;overflowhidden}
+#grid{positionrelative;width100%;height100%}
+.slot,.tile{positionabsolute;widthvar(--c);heightvar(--c);displaygrid;place-itemscenter}
+.slotbefore{content;positionabsolute;inset2px;border-radius9px;backgroundvar(--soil)}
+.tile,.mini i{font-stylenormal;font-sizecalc(var(--c).64);line-height1}
+.tilebefore{content;positionabsolute;inset2px;border-radius9px;backgroundvar(--t)}
+.tile span{positionrelative}
+.fall{animationfall .22s ease-in}
+@keyframes fall{from{transformtranslateY(calc(var(--d)var(--c)-1))}}
+.pop{animationpop .3s forwards}
+@keyframes pop{40%{transformscale(1.25)}to{transformscale(0);opacity0}}
+.ghost{opacity.45;pointer-eventsnone}
+.ghostbefore{outline2px dashed #fff;outline-offset-2px}
+#toast{positionabsolute;left0;right0;top30%;text-aligncenter;font700 26px Fraunces,Georgia,serif;color#fff;text-shadow0 2px 8px #000;pointer-eventsnone}
+#over[hidden]{displaynone}
+.stock{width100%;displayflex;align-itemscenter;gap8px;font-variant-numerictabular-nums;white-spacenowrap}
+.bar{flex1;height10px;border-radius5px;backgroundvar(--card);overflowhidden}
+.bar i{displayblock;height100%;backgroundvar(--accent);transitionwidth .3s}
+#over{positionabsolute;inset0;background#000b;color#fff;displayflex;flex-directioncolumn;align-itemscenter;justify-contentcenter;gap12px;text-aligncenter}
+button{font800 14px Nunito,system-ui,sans-serif;border0;border-radius12px;cursorpointer;backgroundvar(--card);colorvar(--fg);padding10px 16px}
+buttonfocus-visible{outline3px solid var(--accent);outline-offset2px}
+button.main{backgroundvar(--accent);colorvar(--on)}
+.row{displayflex;gap8px;width100%}
+.row button{flex1}
+#tray{displaygrid;grid-template-columnsrepeat(3,1fr);gap8px;width100%}
+#tray button{height84px;padding4px;displaygrid;place-itemscenter;border3px solid transparent}
+#tray button[aria-pressed=true]{border-colorvar(--accent)}
+#tray buttondisabled{opacity.35;cursordefault}
+.mini{displaygrid;gap1px;--c22px}
+.mini i{widthvar(--c);heightvar(--c);displaygrid;place-itemscenter;font-size18px}
+p{margin0;colorvar(--muted);text-aligncenter;font-size13px}
+@media (prefers-reduced-motionreduce){.fall,.pop{animation-duration.01s}}
+style
+head
+body
+main
+header
+  h1Petal Droph1
+  div class=stats
+    divspanScorespanb id=score0bdiv
+    divspanLevelspanb id=level1bdiv
+    divspanBestspanb id=best0bdiv
+  div
+header
+div class=stockspan id=leftspandiv class=bari id=fillidivdiv
+div id=board aria-label=Game boarddiv id=griddivdiv id=toast aria-live=politedivdiv id=over hiddenh1 id=titleh1div id=finaldivbutton class=main id=againbuttonbutton id=resetBack to level 1buttondivdiv
+div id=traydiv
+div class=rowbutton id=rot⟳ Rotatebuttonbutton id=drop class=main⬇ Dropbuttonbutton id=newRestart levelbuttondiv
+pPick a piece, slide your finger on the garden to aim, lift to drop. Match same flowers or fill a row (levels 1 to 5 need 3, later levels need 4). Use up the flower stock to pass the level.p
+main
+script
+const W=8,H=10;
+const F=[🌹,🌸,🌻,🌷,🍀,🌼,🌺,🍁,🏵️];
+const TINT=[#f7b5bd,#fbe0ee,#ffe08a,#d9c4f5,#b9e4a8,#e3f0ff,#ffc2a1,#f2c17d,#a8e0dc];
+const SHAPES=[[X],[XX],[XX],[XXX],[XX,X.],[XX,X.],[XXXX],[XX,XX],[XXX,.X.],[XXX,X..],[XXX,..X],[XX.,.XX],[.XX,XX.]];
+const $=id=document.getElementById(id);
+let board,tray,sel,col,score,level,busy,over,aiming=false,game=0,best=0,stock=0,total=0,startScore=0,won=false;
+try{best=+localStorage.getItem(petalBest)0}catch(e){}
+
+ DIFFICULTY one row per level. The last row repeats with more flowers.
+ [flower kinds, flowers to use up, flowers already planted, smallest piece, how many to match]
+const LEVELS=[[4,50,6,1,3],[5,60,8,1,3],[6,80,12,1,3],[6,100,16,2,3],[7,100,18,2,3],
+  [6,90,14,2,4],[6,110,16,2,4],[7,110,18,2,4],[8,120,20,2,4],[9,130,22,2,4]];
+const rules=n={
+  const[kinds,stock,starters,minSize,match]=LEVELS[Math.min(n,LEVELS.length)-1];
+  return{kinds,stockstock+Math.max(0,n-LEVELS.length)10,starters,minSize,match};
+};
+const types=()=rules(level).kinds;
+const rnd=n=Math.random()n0;
+const empty=()=Array.from({lengthH},()=Array(W).fill(null));
+const wait=ms=new Promise(r=setTimeout(r,ms));
+
+function groups(g){
+  const out=new Set(),seen=new Set(),h=g.length;
+  for(let y=0;yh;y++)for(let x=0;xg[y].length;x++){
+    const t=g[y][x];
+    if(t==nullseen.has(y+,+x))continue;
+    const q=[[y,x]];seen.add(y+,+x);
+    for(let i=0;iq.length;i++){const[a,b]=q[i];
+      for(const[c,d]of[[a+1,b],[a-1,b],[a,b+1],[a,b-1]])
+        if(g[c]&&g[c][d]===t&&!seen.has(c+,+d)){seen.add(c+,+d);q.push([c,d])}}
+    if(q.length=rules(level).match)q.forEach(p=out.add(p[0]+,+p[1]));
+  }
+  return out;
+}
+function makePiece(){
+  if(stock=0)return null;
+  const min=Math.min(rules(level).minSize,stock);
+  const size=s=s.join().split(X).length-1;
+  const ok=SHAPES.filter(s=size(s)=min&&size(s)=stock);
+  const s=ok[rnd(ok.length)];let p;
+  do p=s.map(r=[...r].map(c=c===Xrnd(types())null));while(groups(p).size);
+  stock-=size(s);
+  return p;
+}
+const deal=()=[makePiece(),makePiece(),makePiece()];
+const inTray=()=tray.flatMap(p=pp.flat()[]).filter(t=t!=null).length;
+const rotate=p=p[0].map((_,x)=p.map(r=r[x]).reverse());
+const fits=(p,x,y)=p.every((r,j)=r.every((v,i)=v==null(x+i=0&&x+iW&&y+jH&&board[y+j][x+i]==null)));
+function landing(p,x){if(!fits(p,x,0))return -1;let y=0;while(fits(p,x,y+1))y++;return y}
+function canPlay(p){for(let r=0;r4;r++){for(let x=0;xW;x++)if(fits(p,x,0))return true;p=rotate(p)}return false}
+const clampCol=()={if(sel!=null&&tray[sel])col=Math.max(0,Math.min(col,W-tray[sel][0].length))};
+
+function tile(t,x,y,cls){
+  const e=document.createElement(div);
+  e.className=tile +(cls);
+  e.style.cssText=`leftcalc(var(--c)${x});topcalc(var(--c)${y});--t${TINT[t]}`;
+  e.innerHTML=`span${F[t]}span`;
+  return e;
+}
+function draw(falls={},popping=new Set()){
+  const g=$(grid);g.innerHTML=;
+  for(let y=0;yH;y++)for(let x=0;xW;x++){
+    const s=document.createElement(div);s.className=slot;
+    s.style.cssText=`leftcalc(var(--c)${x});topcalc(var(--c)${y})`;g.append(s);
+  }
+  board.forEach((r,y)=r.forEach((t,x)={
+    if(t==null)return;
+    const k=y+,+x,e=tile(t,x,y,popping.has(k)popfalls[k]fall);
+    if(falls[k])e.style.setProperty(--d,falls[k]);
+    g.append(e);
+  }));
+  if(!busy&&!over&&sel!=null&&tray[sel]){
+    const p=tray[sel],y=landing(p,col);
+    if(y=0)p.forEach((r,j)=r.forEach((t,i)={if(t!=null)g.append(tile(t,col+i,y+j,ghost))}));
+  }
+}
+function drawTray(){
+  $(tray).innerHTML=;
+  tray.forEach((p,i)={
+    const b=document.createElement(button);
+    b.setAttribute(aria-label,Piece +(i+1));
+    b.setAttribute(aria-pressed,i===sel);
+    if(p){
+      const m=document.createElement(div);m.className=mini;
+      m.style.gridTemplateColumns=`repeat(${p[0].length},var(--c))`;
+      p.flat().forEach(t={const c=document.createElement(i);c.textContent=t==nullF[t];m.append(c)});
+      b.append(m);b.disabled=!canPlay(p);
+    }else b.disabled=true;
+    b.onclick=()={if(busyover)return;if(sel===i)turn();else{sel=i;clampCol();drawTray();draw()}};
+    $(tray).append(b);
+  });
+}
+function hud(){
+  $(score).textContent=score;$(level).textContent=level;
+  if(scorebest){best=score;try{localStorage.setItem(petalBest,best)}catch(e){}}
+  $(best).textContent=best;
+  const left=stock+inTray();
+  $(left).textContent=`🌱 ${left} flowers left · match ${rules(level).match}`;
+  $(fill).style.width=(100lefttotal)+%;
+}
+function save(n,sc){try{localStorage.setItem(petalSave,JSON.stringify([n,sc]))}catch(e){}}
+function finish(passed){
+  over=true;won=passed;sel=null;
+  if(passed)save(level+1,score);
+  $(title).textContent=passed`Level ${level} passed!`Garden is full;
+  $(final).textContent=passed`Score ${score}. Next level is harder.``${stock+inTray()} flowers were still left.`;
+  $(again).textContent=passedNext levelTry level again;
+  $(over).hidden=false;
+}
+function turn(){
+  if(busyoversel==null)return;
+  tray[sel]=rotate(tray[sel]);clampCol();drawTray();draw();
+}
+function gravity(){
+  const falls={};
+  for(let x=0;xW;x++){
+    let to=H-1;
+    for(let y=H-1;y=0;y--){
+      const t=board[y][x];if(t==null)continue;
+      board[y][x]=null;board[to][x]=t;
+      if(to!==y)falls[to+,+x]=to-y;
+      to--;
+    }
+  }
+  return falls;
+}
+async function drop(){
+  if(busyoversel==null!tray[sel])return;
+  const p=tray[sel],y=landing(p,col);
+  if(y0){say(No room here);return}
+  busy=true;const mine=game;
+  const falls={};
+  p.forEach((r,j)=r.forEach((t,i)={if(t!=null){board[y+j][col+i]=t;falls[(y+j)+,+(col+i)]=Math.max(y,1)}}));
+  tray[sel]=null;sel=null;hud();drawTray();draw(falls);
+  await wait(240);
+  for(let chain=1;;chain++){
+    if(mine!==game)return;
+    const hit=groups(board),matched=hit.size;let rows=0;
+    board.forEach((r,j)={if(r.every(t=t!=null)){rows++;r.forEach((_,i)=hit.add(j+,+i))}});
+    if(!hit.size)break;
+    score+=(matched10+rows100)chain;hud();
+    say(chain1`Chain x${chain}!`rowsRow bloom!Lovely!);
+    draw({},hit);await wait(320);
+    if(mine!==game)return;
+    hit.forEach(k={const[a,b]=k.split(,);board[a][b]=null});
+    const f=gravity();draw(f);await wait(240);
+  }
+  if(tray.every(t=!t))tray=deal();
+  busy=false;
+  if(tray.every(t=!t))finish(true);
+  else{
+    sel=tray.findIndex(t=t&&canPlay(t));
+    if(sel0)finish(false);
+    else{
+      for(let r=0;r4&&![...Array(W).keys()].some(x=fits(tray[sel],x,0));r++)tray[sel]=rotate(tray[sel]);
+      clampCol();
+    }
+  }
+  hud();drawTray();draw();
+}
+let toastTimer;
+function say(m){$(toast).textContent=m;clearTimeout(toastTimer);toastTimer=setTimeout(()=$(toast).textContent=,900)}
+function plant(n){
+  while(n0){
+    const x=rnd(W);let y=H-1;
+    while(y=0&&board[y][x]!=null)y--;
+    if(yH-4)continue;
+    for(const t of [...Array(types()).keys()].sort(()=Math.random()-.5)){
+      board[y][x]=t;
+      if(!groups(board).size){n--;break}
+      board[y][x]=null;
+    }
+  }
+}
+function start(n,sc){
+  game++;level=n;score=startScore=sc;busy=false;over=false;won=false;sel=0;col=3;
+  board=empty();plant(rules(n).starters);
+  stock=total=rules(n).stock;
+  tray=deal();
+  save(n,sc);
+  $(over).hidden=true;hud();drawTray();draw();
+  say(rules(n).match3`Level ${n} match ${rules(n).match}``Level ${n}`);
+}
+function aim(e){
+  if(sel==null!tray[sel])return;
+  const r=$(grid).getBoundingClientRect();
+  col=Math.floor((e.clientX-r.left)(r.widthW)-(tray[sel][0].length-1)2);
+  clampCol();draw();
+}
+const bd=$(board);
+bd.onpointerdown=e={if(busyover)return;aiming=true;bd.setPointerCapture(e.pointerId);aim(e)};
+bd.onpointermove=e={if(!busy&&!over&&(aiminge.pointerType===mouse))aim(e)};
+bd.onpointerup=e={
+  if(!aiming)return;aiming=false;
+  const r=bd.getBoundingClientRect();
+  if(e.clientX=r.left&&e.clientX=r.right&&e.clientY=r.top&&e.clientY=r.bottom)drop();
+};
+bd.onpointercancel=()=aiming=false;
+$(rot).onclick=turn;$(drop).onclick=drop;$(new).onclick=()=start(level,startScore);
+$(again).onclick=()=wonstart(level+1,score)start(level,startScore);
+$(reset).onclick=()=start(1,0);
+addEventListener(keydown,e={
+  if(busyover)return;
+  const k=e.key;
+  if(k===ArrowLeft){col--;clampCol();draw()}
+  else if(k===ArrowRight){col++;clampCol();draw()}
+  else if(k===ArrowUpk===r)turn();
+  else if(k===ArrowDownk=== )drop();
+  else if(123.includes(k)&&tray[k-1]){sel=k-1;clampCol();drawTray();draw()}
+  else return;
+  e.preventDefault();
+});
+let saved=[1,0];
+try{saved=JSON.parse(localStorage.getItem(petalSave))saved}catch(e){}
+start(saved[0],saved[1]);
+script
+body
+html
