@@ -15,7 +15,7 @@
 :root[data-theme="dark"]{--bg:#132019;--fg:#eaf3e4;--muted:#9bb19f;--bed:#33231a;--soil:#46301f;--card:#22332a;--accent:#ff6f96;--on:#2a0712;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:600 14px/1.4 Nunito,system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
-main{--c:max(28px,min(46px,calc((100vw - 48px)/8),calc((100vh - 360px)/10)));width:calc(var(--c)*8 + 16px);min-width:min(100%,304px);margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+main{--c:max(28px,min(46px,calc((100vw - 48px)/8),calc((100vh - 420px)/10)));width:calc(var(--c)*8 + 16px);min-width:min(100%,304px);margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
 header{width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
 h1{font:700 24px/1 Fraunces,Georgia,serif;margin:0}
 .stats{display:flex;gap:12px;text-align:right;font-variant-numeric:tabular-nums}
@@ -53,6 +53,14 @@ button.main{background:var(--accent);color:var(--on)}
 .mini i{width:var(--c);height:var(--c);display:grid;place-items:center;font-size:18px}
 p{margin:0;color:var(--muted);text-align:center;font-size:13px}
 @media (prefers-reduced-motion:reduce){.fall,.pop{animation-duration:.01s}}
+#power button{background:#ffd54a;color:#3a2a00}
+#power button[aria-pressed="true"]{outline:3px solid var(--accent)}
+#power button:disabled{opacity:.35;cursor:default}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:flex-start;justify-content:center;padding:max(32px,env(safe-area-inset-top)) 16px;overflow:auto}
+.sheet form,.sheet section{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
+.sheet input{font:600 16px Nunito,system-ui,sans-serif;padding:12px;border-radius:12px;border:2px solid var(--muted);background:var(--card);color:var(--fg)}
+.sheet ol{margin:0;padding-left:28px;font-size:16px;line-height:2;font-variant-numeric:tabular-nums}
+.links{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -66,19 +74,44 @@ p{margin:0;color:var(--muted);text-align:center;font-size:13px}
   </div>
 </header>
 <div class="stock"><span id="left"></span><div class="bar"><i id="fill"></i></div></div>
-<div id="board" aria-label="Game board"><div id="grid"></div><div id="toast" aria-live="polite"></div><div id="over" hidden><h1 id="title"></h1><div id="final"></div><button class="main" id="again"></button><button id="reset">Back to level 1</button></div></div>
+<div id="board" aria-label="Game board"><div id="grid"></div><div id="toast" aria-live="polite"></div><div id="over" hidden><h1 id="title"></h1><div id="final"></div><button class="main" id="again"></button><button id="rescueHose" class="main" hidden></button><button id="rescueShovel" hidden></button><button id="reset">Back to level 1</button></div></div>
+<div class="row" id="power"><button id="hose"></button><button id="shovel" aria-pressed="false"></button></div>
 <div id="tray"></div>
 <div class="row"><button id="rot">⟳ Rotate</button><button id="drop" class="main">⬇ Drop</button><button id="new">Restart level</button></div>
 <p>Pick a piece, slide your finger on the garden to aim, lift to drop. Match same flowers or fill a row (levels 1 to 5 need 3, later levels need 4). Use up the flower stock to pass the level.</p>
+<div class="links" id="account" hidden><button id="showBoard">🏆 Leaderboard</button><button id="logout">Log out</button></div>
 </main>
+<div class="sheet" id="auth" hidden><form id="authForm">
+  <h1>Petal Drop</h1><p>Log in or create an account to play.</p>
+  <input id="name" placeholder="Username (new accounts only)" autocomplete="username" maxlength="16">
+  <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+  <input id="pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" required>
+  <button class="main" id="login">Log in</button>
+  <button type="button" id="signup">Create account</button>
+  <p id="authMsg" role="alert"></p>
+</form></div>
+<div class="sheet" id="ad" hidden><section>
+  <h1>Ad reward</h1><p id="adMsg"></p>
+  <button class="main" id="claim">Collect reward</button><button id="adCancel">Cancel</button>
+</section></div>
+<div class="sheet" id="leaders" hidden><section>
+  <h1>Top gardeners</h1><p id="boardMsg"></p><ol id="list"></ol>
+  <button class="main" id="closeBoard">Back to game</button>
+</section></div>
 <script>
+// ONLINE SETTINGS: paste your Cloudflare Worker address between the quotes,
+// for example "https://petal-drop-api.yourname.workers.dev"
+// While it is empty, the game runs without accounts or a leaderboard.
+const API_URL="https://petal-drop-api.cointoss-app-ng.workers.dev";
+
 const W=8,H=10;
 const F=["🌹","🌸","🌻","🌷","🍀","🌼","🌺","🍁","🏵️"];
 const TINT=["#f7b5bd","#fbe0ee","#ffe08a","#d9c4f5","#b9e4a8","#e3f0ff","#ffc2a1","#f2c17d","#a8e0dc"];
 const SHAPES=[["X"],["XX"],["XX"],["XXX"],["XX","X."],["XX","X."],["XXXX"],["XX","XX"],["XXX",".X."],["XXX","X.."],["XXX","..X"],["XX.",".XX"],[".XX","XX."]];
 const $=id=>document.getElementById(id);
 let board,tray,sel,col,score,level,busy,over,aiming=false,game=0,best=0,stock=0,total=0,startScore=0,won=false;
-try{best=+localStorage.getItem("petalBest")||0}catch(e){}
+let hose=1,shovel=2,stuck=false,itemKey="petalItems",digging=false,armed=false,token="",user=null,saveKey="petalSave",bestKey="petalBest";
+try{best=+localStorage.getItem(bestKey)||0}catch(e){}
 
 // DIFFICULTY: one row per level. The last row repeats with more flowers.
 // [flower kinds, flowers to use up, flowers already planted, smallest piece, how many to match]
@@ -143,7 +176,7 @@ function draw(falls={},popping=new Set()){
     if(falls[k])e.style.setProperty("--d",falls[k]);
     g.append(e);
   }));
-  if(!busy&&!over&&sel!=null&&tray[sel]){
+  if(!busy&&!over&&!digging&&sel!=null&&tray[sel]){
     const p=tray[sel],y=landing(p,col);
     if(y>=0)p.forEach((r,j)=>r.forEach((t,i)=>{if(t!=null)g.append(tile(t,col+i,y+j,"ghost"))}));
   }
@@ -160,27 +193,45 @@ function drawTray(){
       p.flat().forEach(t=>{const c=document.createElement("i");c.textContent=t==null?"":F[t];m.append(c)});
       b.append(m);b.disabled=!canPlay(p);
     }else b.disabled=true;
-    b.onclick=()=>{if(busy||over)return;if(sel===i)turn();else{sel=i;clampCol();drawTray();draw()}};
+    b.onclick=()=>{if(busy||over)return;digging=false;hud();if(sel===i)turn();else{sel=i;clampCol();drawTray();draw()}};
     $("tray").append(b);
   });
 }
 function hud(){
   $("score").textContent=score;$("level").textContent=level;
-  if(score>best){best=score;try{localStorage.setItem("petalBest",best)}catch(e){}}
+  if(score>best){best=score;try{localStorage.setItem(bestKey,best)}catch(e){}}
   $("best").textContent=best;
   const left=stock+inTray();
   $("left").textContent=`🌱 ${left} flowers left · match ${rules(level).match}`;
   $("fill").style.width=(100*left/total)+"%";
+  $("hose").textContent=armed?"Tap again to spray":hose?`💦 Golden hose ×${hose}`:"▶ Ad: 1 hose";
+  $("shovel").textContent=digging?"Tap a flower":shovel?`⛏️ Shovel ×${shovel}`:"▶ Ad: 5 shovels";
+  $("hose").disabled=$("shovel").disabled=over||busy;
+  $("shovel").setAttribute("aria-pressed",digging);
 }
-function save(n,sc){try{localStorage.setItem("petalSave",JSON.stringify([n,sc]))}catch(e){}}
+function saveItems(){try{localStorage.setItem(itemKey,JSON.stringify([hose,shovel]))}catch(e){}}
+function save(n,sc){try{localStorage.setItem(saveKey,JSON.stringify([n,sc]))}catch(e){}}
 function finish(passed){
   over=true;won=passed;sel=null;
-  if(passed)save(level+1,score);
+  digging=armed=false;
+  stuck=false;
+  if(passed){shovel++;saveItems();save(level+1,score)}
+  submit(score,passed?level+1:level);
   $("title").textContent=passed?`Level ${level} passed!`:"Garden is full";
-  $("final").textContent=passed?`Score ${score}. Next level is harder.`:`${stock+inTray()} flowers were still left.`;
+  $("final").textContent=passed?`Score ${score}. You earned a shovel.`:`${stock+inTray()} flowers were still left.`;
   $("again").textContent=passed?"Next level":"Try level again";
+  $("rescueHose").hidden=$("rescueShovel").hidden=true;
   $("over").hidden=false;
 }
+// Garden full: offer a way out before the level is lost
+function full(){
+  finish(false);stuck=true;
+  $("rescueHose").hidden=false;
+  $("rescueHose").textContent=hose?"💦 Use golden hose":"▶ Watch ad, use golden hose";
+  $("rescueShovel").hidden=!shovel;
+  $("rescueShovel").textContent=`⛏️ Use a shovel (${shovel})`;
+}
+function revive(){over=false;stuck=false;$("over").hidden=true}
 function turn(){
   if(busy||over||sel==null)return;
   tray[sel]=rotate(tray[sel]);clampCol();drawTray();draw();
@@ -207,6 +258,10 @@ async function drop(){
   p.forEach((r,j)=>r.forEach((t,i)=>{if(t!=null){board[y+j][col+i]=t;falls[(y+j)+","+(col+i)]=Math.max(y,1)}}));
   tray[sel]=null;sel=null;hud();drawTray();draw(falls);
   await wait(240);
+  if(mine!==game)return;
+  await settle(mine);
+}
+async function settle(mine){
   for(let chain=1;;chain++){
     if(mine!==game)return;
     const hit=groups(board),matched=hit.size;let rows=0;
@@ -219,18 +274,88 @@ async function drop(){
     hit.forEach(k=>{const[a,b]=k.split(",");board[a][b]=null});
     const f=gravity();draw(f);await wait(240);
   }
+  if(mine===game)nextTurn();
+}
+function nextTurn(){
   if(tray.every(t=>!t))tray=deal();
   busy=false;
   if(tray.every(t=>!t))finish(true);
   else{
     sel=tray.findIndex(t=>t&&canPlay(t));
-    if(sel<0)finish(false);
-    else{
+    if(sel<0){
+      sel=null;
+      full();
+    }else{
       for(let r=0;r<4&&![...Array(W).keys()].some(x=>fits(tray[sel],x,0));r++)tray[sel]=rotate(tray[sel]);
       clampCol();
     }
   }
   hud();drawTray();draw();
+}
+// ADS
+let adReward=null,adStart=0,adTimer;
+function watchAd(kind,then){
+  adReward={kind,then};adStart=Date.now();
+  if(AD_LINK)window.open(AD_LINK,"_blank","noopener");   // must run directly from a tap
+  $("ad").hidden=false;clearInterval(adTimer);adTimer=setInterval(tick,250);tick();
+}
+function tick(){
+  const left=Math.max(0,Math.ceil(AD_SECONDS-(Date.now()-adStart)/1000));
+  const prize=adReward.kind==="hose"?"1 golden hose":"5 shovels";
+  $("adMsg").textContent=(AD_LINK?"":"Test mode, no ad link yet. ")+(left?`${prize} in ${left} seconds…`:`Your ${prize} is ready.`);
+  $("claim").disabled=left>0;
+}
+function closeAd(){clearInterval(adTimer);adReward=null;$("ad").hidden=true}
+function claim(){
+  if(!adReward||$("claim").disabled)return;
+  const{kind,then}=adReward;closeAd();
+  if(kind==="hose")hose++;else shovel+=5;
+  saveItems();hud();
+  if(then)then();
+}
+function rescueHose(){
+  if(!stuck)return;
+  if(!hose){watchAd("hose",rescueHose);return}
+  revive();hose--;saveItems();
+  clearCells(cellsWhere(()=>true),"Splash!");
+}
+function rescueShovel(){
+  if(!stuck||!shovel)return;
+  revive();digging=true;hud();draw();say("Tap a flower");
+}
+
+// POWER-UPS
+async function clearCells(cells,message){
+  busy=true;digging=armed=false;const mine=game;
+  score+=cells.size*10;say(message);hud();draw({},cells);
+  await wait(320);
+  if(mine!==game)return;
+  cells.forEach(k=>{const[a,b]=k.split(",");board[a][b]=null});
+  draw(gravity());await wait(240);
+  await settle(mine);
+}
+const cellsWhere=test=>new Set(board.flatMap((r,y)=>r.map((t,x)=>t!=null&&test(t)?y+","+x:null)).filter(Boolean));
+function useHose(){
+  if(busy||over)return;
+  if(!hose){watchAd("hose");return}
+  const all=cellsWhere(()=>true);
+  if(!all.size){say("Garden is already clear");return}
+  digging=false;
+  if(!armed){armed=true;hud();draw();return}
+  hose--;saveItems();clearCells(all,"Splash!");
+}
+function useShovel(){
+  if(busy||over)return;
+  if(!shovel){watchAd("shovel");return}
+  digging=!digging;armed=false;hud();draw();
+  if(!digging&&sel==null)full();
+}
+function dig(e){
+  const r=$("grid").getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left)/(r.width/W)),y=Math.floor((e.clientY-r.top)/(r.height/H));
+  const t=board[y]?.[x];
+  if(t==null){say("Tap a flower");return}
+  shovel--;saveItems();clearCells(cellsWhere(v=>v===t),`Dug up ${F[t]}`);
 }
 let toastTimer;
 function say(m){$("toast").textContent=m;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").textContent="",900)}
@@ -247,7 +372,7 @@ function plant(n){
   }
 }
 function start(n,sc){
-  game++;level=n;score=startScore=sc;busy=false;over=false;won=false;sel=0;col=3;
+  game++;level=n;score=startScore=sc;digging=armed=stuck=false;busy=false;over=false;won=false;sel=0;col=3;
   board=empty();plant(rules(n).starters);
   stock=total=rules(n).stock;
   tray=deal();
@@ -262,7 +387,7 @@ function aim(e){
   clampCol();draw();
 }
 const bd=$("board");
-bd.onpointerdown=e=>{if(busy||over)return;aiming=true;bd.setPointerCapture(e.pointerId);aim(e)};
+bd.onpointerdown=e=>{if(busy||over)return;if(digging){dig(e);return}aiming=true;bd.setPointerCapture(e.pointerId);aim(e)};
 bd.onpointermove=e=>{if(!busy&&!over&&(aiming||e.pointerType==="mouse"))aim(e)};
 bd.onpointerup=e=>{
   if(!aiming)return;aiming=false;
@@ -270,11 +395,15 @@ bd.onpointerup=e=>{
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)drop();
 };
 bd.onpointercancel=()=>aiming=false;
-$("rot").onclick=turn;$("drop").onclick=drop;$("new").onclick=()=>start(level,startScore);
-$("again").onclick=()=>won?start(level+1,score):start(level,startScore);
+$("rot").onclick=turn;$("drop").onclick=drop;const retry=()=>start(level,startScore);
+$("claim").onclick=claim;$("adCancel").onclick=closeAd;
+$("rescueHose").onclick=rescueHose;$("rescueShovel").onclick=rescueShovel;
+$("new").onclick=retry;$("hose").onclick=useHose;$("shovel").onclick=useShovel;
+$("again").onclick=()=>won?start(level+1,score):retry();
 $("reset").onclick=()=>start(1,0);
 addEventListener("keydown",e=>{
-  if(busy||over)return;
+  if(busy||over||digging||!$("auth").hidden||!$("leaders").hidden||!$("ad").hidden||e.ctrlKey||e.metaKey)return;
+  if(e.target.tagName==="BUTTON"&&(e.key===" "||e.key==="Enter"))return;
   const k=e.key;
   if(k==="ArrowLeft"){col--;clampCol();draw()}
   else if(k==="ArrowRight"){col++;clampCol();draw()}
@@ -284,9 +413,84 @@ addEventListener("keydown",e=>{
   else return;
   e.preventDefault();
 });
-let saved=[1,0];
-try{saved=JSON.parse(localStorage.getItem("petalSave"))||saved}catch(e){}
-start(saved[0],saved[1]);
+function resume(){
+  let v=null,b=0;
+  try{v=JSON.parse(localStorage.getItem(saveKey));b=+localStorage.getItem(bestKey)||0}catch(e){}
+  const[n,sc]=v||[1,0];
+  let items=[1,2];   // 1 golden hose for the whole game, 2 shovels
+  try{items=JSON.parse(localStorage.getItem(itemKey))||items}catch(e){}
+  best=b;[hose,shovel]=items;saveItems();start(n,sc);
+}
+
+// ACCOUNTS AND LEADERBOARD
+async function api(path,body){
+  const res=await fetch(API_URL.replace(/\/$/,"")+path,{
+    method:body?"POST":"GET",
+    headers:{"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},
+    body:body&&JSON.stringify(body)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw Object.assign(new Error(data.error||"Server error"),{status:res.status});
+  return data;
+}
+// the browser scrambles the password, so the real one is never sent
+async function scramble(email,password){
+  const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("petaldrop:"+email),iterations:600000},base,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function setUser(next,newToken=""){
+  user=next;token=newToken;game++;closeAd();
+  try{localStorage.setItem("petalToken",token)}catch(e){}
+  $("auth").hidden=!!user;$("account").hidden=!user;$("leaders").hidden=true;
+  if(user){saveKey="petalSave:cf"+user.id;bestKey="petalBest:cf"+user.id;itemKey="petalItems:cf"+user.id;$("pass").value="";$("authMsg").textContent="";resume()}
+}
+async function submit(sc,lv){
+  if(!user)return;
+  try{await api("/score",{score:sc,level:lv})}
+  catch(e){if(e.status===401)setUser(null);else say("Score not saved online")}
+}
+async function showLeaders(){
+  $("leaders").hidden=false;$("list").textContent="";$("boardMsg").textContent="Loading…";
+  try{
+    const{players}=await api("/leaderboard");
+    $("boardMsg").textContent=players.length?"":"No scores yet.";
+    players.forEach(r=>{const li=document.createElement("li");li.textContent=`${r.username}: ${r.best_score} (level ${r.best_level})`;$("list").append(li)});
+  }catch(e){
+    if(e.status===401)setUser(null);
+    else $("boardMsg").textContent="Could not load the leaderboard. Check your connection.";
+  }
+}
+async function enter(create){
+  const email=$("email").value.trim().toLowerCase(),password=$("pass").value,username=$("name").value.trim();
+  const msg=t=>$("authMsg").textContent=t;
+  if(!$("authForm").reportValidity())return;
+  if(create&&!/^[A-Za-z0-9_]{3,16}$/.test(username))return msg("Pick a username of 3 to 16 letters, numbers or _");
+  msg("Please wait…");$("login").disabled=$("signup").disabled=true;
+  try{
+    const key=await scramble(email,password);
+    const d=await api(create?"/signup":"/login",{email,key,username});
+    setUser(d.user,d.token);
+  }catch(e){msg(e.status?e.message:"Could not reach the server. Try again.")}
+  $("login").disabled=$("signup").disabled=false;
+}
+async function online(){
+  if(!API_URL){resume();return}
+  $("auth").hidden=false;
+  $("authForm").onsubmit=e=>{e.preventDefault();enter(false)};
+  $("signup").onclick=()=>enter(true);
+  $("showBoard").onclick=showLeaders;
+  $("closeBoard").onclick=()=>$("leaders").hidden=true;
+  $("logout").onclick=async()=>{try{await api("/logout",{})}catch(e){}setUser(null)};
+  try{token=localStorage.getItem("petalToken")||""}catch(e){}
+  if(!token)return;
+  $("authMsg").textContent="Logging you in…";
+  try{const d=await api("/me");setUser(d.user,token)}
+  catch(e){$("authMsg").textContent=e.status===401?"Please log in again.":"Could not reach the server. Refresh to retry."}
+}
+if(API_URL){board=empty();tray=[null,null,null];level=1;score=0;total=1}
+online();
 </script>
 </body>
 </html>
+<!-- Copyright © 2026 Golden Controller Games. All rights reserved. -->
