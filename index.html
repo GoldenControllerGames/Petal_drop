@@ -209,8 +209,8 @@ function hud(){
   $("hose").disabled=$("shovel").disabled=over||busy;
   $("shovel").setAttribute("aria-pressed",digging);
 }
-function saveItems(){try{localStorage.setItem(itemKey,JSON.stringify([hose,shovel]))}catch(e){}}
-function save(n,sc){try{localStorage.setItem(saveKey,JSON.stringify([n,sc]))}catch(e){}}
+function saveItems(){try{localStorage.setItem(itemKey,JSON.stringify([hose,shovel]))}catch(e){}sync()}
+function save(n,sc){try{localStorage.setItem(saveKey,JSON.stringify([n,sc]))}catch(e){}sync()}
 function finish(passed){
   over=true;won=passed;sel=null;
   digging=armed=false;
@@ -291,6 +291,7 @@ function nextTurn(){
     }
   }
   hud();drawTray();draw();
+  sync();
 }
 // ADS
 let adReward=null,adStart=0,adTimer;
@@ -419,10 +420,51 @@ function resume(){
   const[n,sc]=v||[1,0];
   let items=[1,2];   // 1 golden hose for the whole game, 2 shovels
   try{items=JSON.parse(localStorage.getItem(itemKey))||items}catch(e){}
-  best=b;[hose,shovel]=items;saveItems();start(n,sc);
+  best=b;[hose,shovel]=items;start(n,sc);saveItems();
 }
 
 // ACCOUNTS AND LEADERBOARD
+// Progress is kept on the server. Only the newest copy waits to be sent.
+let unsent=null,sending=false;
+function snapshot(){
+  if(won)return{level:level+1,startScore:score,score,hose,shovel};   // passed: next level, fresh garden
+  return JSON.parse(JSON.stringify({level,startScore,score,hose,shovel,board,tray,stock,total}));
+}
+function sync(){
+  if(!user||!board)return;
+  unsent=snapshot();flush();
+}
+async function flush(){
+  if(sending)return;
+  sending=true;
+  while(unsent&&user){
+    const save=unsent;unsent=null;
+    try{await api("/save",{save})}
+    catch(e){
+      if(e.status===401)kicked();
+      else{unsent=unsent||save;say("Not saved yet. Check your internet");setTimeout(flush,5000)}
+      break;
+    }
+  }
+  sending=false;
+}
+function kicked(){setUser(null);$("authMsg").textContent="Your account was used on another device. Log in to continue here."}
+function load(p){
+  const s=p.save;
+  best=p.best;
+  if(!s){resume();return}   // first time: bring over progress from this device
+  hose=s.hose;shovel=s.shovel;
+  if(!s.board){start(s.level,s.score);return}
+  game++;level=s.level;startScore=s.startScore;score=s.score;stock=s.stock;total=s.total;
+  board=s.board;tray=s.tray;sel=0;col=3;over=won=digging=armed=stuck=false;busy=true;
+  $("over").hidden=true;hud();drawTray();draw();
+  settle(game);
+}
+addEventListener("online",flush);
+// notice straight away if the account moved to another device
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden&&user)api("/me").catch(e=>{if(e.status===401)kicked()});
+});
 async function api(path,body){
   const res=await fetch(API_URL.replace(/\/$/,"")+path,{
     method:body?"POST":"GET",
@@ -439,16 +481,16 @@ async function scramble(email,password){
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("petaldrop:"+email),iterations:600000},base,256);
   return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-function setUser(next,newToken=""){
-  user=next;token=newToken;game++;closeAd();
+function setUser(next,profile,newToken=""){
+  user=next;token=newToken;unsent=null;game++;closeAd();
   try{localStorage.setItem("petalToken",token)}catch(e){}
   $("auth").hidden=!!user;$("account").hidden=!user;$("leaders").hidden=true;
-  if(user){saveKey="petalSave:cf"+user.id;bestKey="petalBest:cf"+user.id;itemKey="petalItems:cf"+user.id;$("pass").value="";$("authMsg").textContent="";resume()}
+  if(user){saveKey="petalSave:cf"+user.id;bestKey="petalBest:cf"+user.id;itemKey="petalItems:cf"+user.id;$("pass").value="";$("authMsg").textContent="";load(profile)}
 }
 async function submit(sc,lv){
   if(!user)return;
   try{await api("/score",{score:sc,level:lv})}
-  catch(e){if(e.status===401)setUser(null);else say("Score not saved online")}
+  catch(e){if(e.status===401)kicked();else say("Score not saved online")}
 }
 async function showLeaders(){
   $("leaders").hidden=false;$("list").textContent="";$("boardMsg").textContent="Loading…";
@@ -457,7 +499,7 @@ async function showLeaders(){
     $("boardMsg").textContent=players.length?"":"No scores yet.";
     players.forEach(r=>{const li=document.createElement("li");li.textContent=`${r.username}: ${r.best_score} (level ${r.best_level})`;$("list").append(li)});
   }catch(e){
-    if(e.status===401)setUser(null);
+    if(e.status===401)kicked();
     else $("boardMsg").textContent="Could not load the leaderboard. Check your connection.";
   }
 }
@@ -470,7 +512,7 @@ async function enter(create){
   try{
     const key=await scramble(email,password);
     const d=await api(create?"/signup":"/login",{email,key,username});
-    setUser(d.user,d.token);
+    setUser(d.user,d,d.token);
   }catch(e){msg(e.status?e.message:"Could not reach the server. Try again.")}
   $("login").disabled=$("signup").disabled=false;
 }
@@ -485,7 +527,7 @@ async function online(){
   try{token=localStorage.getItem("petalToken")||""}catch(e){}
   if(!token)return;
   $("authMsg").textContent="Logging you in…";
-  try{const d=await api("/me");setUser(d.user,token)}
+  try{const d=await api("/me");setUser(d.user,d,token)}
   catch(e){$("authMsg").textContent=e.status===401?"Please log in again.":"Could not reach the server. Refresh to retry."}
 }
 if(API_URL){board=empty();tray=[null,null,null];level=1;score=0;total=1}
