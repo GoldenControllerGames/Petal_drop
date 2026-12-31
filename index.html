@@ -215,10 +215,10 @@ function finish(passed){
   over=true;won=passed;sel=null;
   digging=armed=false;
   stuck=false;
-  if(passed){shovel++;saveItems();save(level+1,score)}
+  if(passed)save(level+1,score);
   submit(score,passed?level+1:level);
   $("title").textContent=passed?`Level ${level} passed!`:"Garden is full";
-  $("final").textContent=passed?`Score ${score}. You earned a shovel.`:`${stock+inTray()} flowers were still left.`;
+  $("final").textContent=passed?`Score ${score}. Next level is harder.`:`${stock+inTray()} flowers were still left.`;
   $("again").textContent=passed?"Next level":"Try level again";
   $("rescueHose").hidden=$("rescueShovel").hidden=true;
   $("over").hidden=false;
